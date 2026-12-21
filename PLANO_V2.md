@@ -1,87 +1,82 @@
 # Plano da Versão 2.0 (v2) — Resumidor de Textos PWA
 
-Este documento planeja as três melhorias da versão 2.0 do aplicativo **Resumidor de Textos**, mantendo a arquitetura 100% estática (HTML, CSS e JavaScript puro no navegador, sem backend) e preservando as regras originais da skill `.agent/skills/resumidor-textos/SKILL.md`.
+Este documento planeja as 5 melhorias solicitadas para o aplicativo web **Resumidor de Textos**, mantendo a arquitetura 100% estática (HTML, CSS e JavaScript puro no navegador, sem backend) e preservando as regras de síntese definidas em `.agent/skills/resumidor-textos/SKILL.md`.
 
 ---
 
-## 1. Upload de PDF (e TXT/MD)
+## 1. Upload de PDF e Fotos/Câmera (OCR nativo)
 
-Permitir que o usuário selecione documentos diretamente do computador ou do celular sem precisar copiar e colar manualmente o conteúdo.
+Permitir anexar documentos ou fotografar páginas impressas, anotações manuscritas e telas diretamente pelo celular ou computador, usando a capacidade multimodal nativa do Gemini para ler e resumir o conteúdo sem servidor intermediário.
 
 ### Experiência do usuário (UI)
-- **Área/botão de anexo compacto**: acima ou integrado ao topo da caixa de texto, com suporte a clique para abrir o seletor de arquivos do sistema (computador e celular) e arrastar e soltar (*drag-and-drop*) no computador.
-- **Formatos aceitos**: `.pdf`, `.txt` e `.md`.
-- **Cartão/chip do arquivo selecionado**: ao anexar um arquivo, exibir o nome e o tamanho aproximado (ex.: `relatorio.pdf — 1,2 MB`) com um botão simples para remover o anexo antes ou depois de resumir.
-- **Uso combinado ou exclusivo**: o usuário poderá resumir apenas um arquivo anexado (sem precisar digitar nada na caixa de texto) ou combinar texto colado com um arquivo anexado. Ao clicar em **Limpar**, tanto o texto quanto o anexo atual são limpos.
+- **Botão/área de anexo unificada**: aceita arquivos `.pdf`, `.txt`, `.md` e imagens (`.jpg`, `.jpeg`, `.png`, `.webp`) configurada com o filtro `accept="application/pdf,image/*,.txt,.md"`. No celular, essa configuração faz o sistema oferecer tanto a galeria/arquivos quanto a opção de **tirar foto pela câmera na hora**.
+- **Pré-visualização antes de resumir**:
+  - Para **imagens/fotos**: exibir uma **miniatura visual (*thumbnail*)** ao lado do nome e tamanho do arquivo, com botão para remover o anexo.
+  - Para **PDF, TXT e MD**: exibir o selo do tipo de arquivo, nome e tamanho no chip removível.
+- **Arrastar e soltar (*drag-and-drop*)**: mantido no desktop para soltar qualquer arquivo suportado direto sobre a área de anexo.
 
 ### Funcionamento técnico (sem backend)
-- **Arquivos `.txt` e `.md`**: lidos localmente no navegador com `FileReader.readAsText`, preenchendo ou complementando o texto enviado à API como texto puro.
-- **Arquivos `.pdf`**: lidos localmente no navegador com `FileReader.readAsDataURL`, extraindo o conteúdo em Base64 e enviando diretamente na requisição para a API do Gemini por meio do suporte nativo a documentos (`inline_data` com `mime_type: "application/pdf"`), acompanhado do prompt de resumo da Skill.
-- **Validação e limites**:
-  - Validar a extensão/MIME do arquivo e exibir mensagem amigável caso o usuário tente anexar um formato não suportado.
-  - Definir um limite prático de tamanho (por exemplo, ~15 a 20 MB) para evitar travamentos de memória em celulares e respeitar o limite de payload direto da API do Gemini, informando o usuário caso o arquivo ultrapasse o máximo recomendado.
-- **Nome sugerido ao baixar `.md`**: quando o resumo vier de um arquivo anexado (ex.: `artigo.pdf`), o botão **Baixar .md** poderá sugerir automaticamente o nome `resumo_artigo.md`, seguindo o padrão da Skill original.
+- **Arquivos `.txt` e `.md`**: lidos localmente via `FileReader.readAsText` e enviados como texto no prompt.
+- **Arquivos `.pdf` e imagens (`.jpg`, `.png`, `.webp`)**: convertidos localmente em Base64 via `FileReader.readAsDataURL` e enviados diretamente para a API do Gemini usando `inline_data` com o respectivo `mime_type` (`application/pdf`, `image/jpeg`, `image/png`, `image/webp`).
+- **Instrução de OCR nativo no prompt**: quando houver imagem anexada, orientar o Gemini a transcrever/interpretar todo o texto visível na foto (documentos, páginas de livro, quadros ou anotações) antes de gerar o resumo estruturado da Skill.
+- **Validação e otimização**:
+  - Validar extensão/MIME e exibir mensagem amigável se o arquivo não for suportado ou exceder o limite prático (~18 MB).
+  - Prever redimensionamento/compressão opcional no navegador (via `canvas`) para fotos muito grandes de câmera móvel, evitando lentidão no envio via rede móvel.
 
 ---
 
 ## 2. Ajuste de Tamanho do Resumo
 
-Dar controle ao usuário sobre o nível de profundidade da síntese antes de clicar em **Resumir**.
+Oferecer um seletor visual claro antes de clicar em **Resumir** para controlar a profundidade do resultado:
 
-### Seletor visual na interface
-- Um seletor segmentado de 3 botões/opções posicionado logo acima do botão **Resumir** (com visual acessível por toque no celular):
-  1. **Curto**: entrega rápida e direta — exibe apenas a **Ideia Central** (1 frase) e **3 Pontos Principais** objetivos (sem ações recomendadas).
-  2. **Médio** *(padrão selecionado)*: mantém exatamente o comportamento atual da v1.0 / `SKILL.md` — **Ideia Central** (1 frase), **3 a 5 Pontos Principais** e **Ações Recomendadas** (quando houver).
-  3. **Detalhado**: análise completa e aprofundada — exibe **Ideia Central**, **Subtítulos / Seções temáticas** organizando os argumentos do texto, **Pontos Principais** mais completos e **Ações Recomendadas** detalhadas.
+1. **Curto**: retorno rápido — exibe apenas **Ideia Central** (1 frase) + **3 Pontos Principais** diretos.
+2. **Médio** *(padrão)*: mantém exatamente o padrão da Skill original — **Ideia Central**, **3 a 5 Pontos Principais** e **Ações Recomendadas** (quando aplicáveis).
+3. **Detalhado**: análise aprofundada — exibe **Ideia Central**, **Subtítulos / Seções temáticas** com explicação completa, **Pontos Principais** e **Ações Recomendadas**.
 
-### Adaptação do prompt, esquema e renderização
-- **Instruções dinâmicas e esquema JSON (`responseSchema`)**:
-  - O prompt enviado ao Gemini e a definição do JSON estruturado passarão a incluir um campo curto de **`titulo`** (para identificar o resumo no histórico) e, no modo **Detalhado**, um campo opcional **`secoesDetalhadas`** (lista de pares com subtítulo e parágrafo/tópicos explicativos).
-  - As instruções do pedido variarão conforme o tamanho selecionado (*Curto*, *Médio* ou *Detalhado*), garantindo fidelidade estrita às regras de cada modo.
-- **Renderização e exportação Markdown**:
-  - A área de resultado exibirá apenas os blocos correspondentes ao modo escolhido (ocultando **Ações Recomendadas** no modo *Curto* e exibindo **Análise Detalhada por Tópicos** com subtítulos no modo *Detalhado*).
-  - Tanto **Copiar resumo** quanto **Baixar .md** gerarão o Markdown já estruturado de acordo com o tamanho escolhido.
+- A preferência selecionada é salva no `localStorage`, o prompt e o esquema JSON enviado ao Gemini são ajustados dinamicamente para cada modo, e a renderização/exportação acompanham a estrutura escolhida.
 
 ---
 
-## 3. Histórico Local (Últimos 15 Resumos)
+## 3. Botão de Baixar Resumo
 
-Permitir consultar, reutilizar e gerenciar resumos gerados anteriormente diretamente no dispositivo, mesmo offline.
+Facilitar o salvamento do resumo gerado em arquivo local tanto no computador quanto no celular:
 
-### Armazenamento no navegador (`localStorage`)
-- Salvar automaticamente cada novo resumo bem-sucedido em uma lista persistida no `localStorage` (em chave própria, separada da chave de API), mantendo no máximo os **15 resumos mais recentes** (ao inserir o 16º, o mais antigo é descartado automaticamente — política FIFO).
-- **Estrutura leve por item** *(para não estourar a cota do `localStorage`, nunca armazenar o Base64 do PDF original)*:
-  - identificador único (`id`);
-  - **título automático** (gerado pelo Gemini a partir do conteúdo ou derivado do nome do arquivo/primeiras palavras do texto);
-  - **data e hora** da geração;
-  - **tamanho escolhido** (*Curto*, *Médio* ou *Detalhado*);
-  - **origem** (ex.: `"Texto colado"` ou nome do arquivo anexado, como `"relatorio.pdf"`);
-  - objeto com o resumo estruturado e o texto final em Markdown.
-
-### Gaveta lateral "Histórico" (Drawer)
-- **Botão no cabeçalho**: adicionar um botão **"Histórico"** (com contador discreto de itens salvos) ao lado do botão de Configurações.
-- **Painel deslizante responsivo**: ao clicar, abre uma gaveta lateral (*drawer*) sobre a tela (adaptada tanto para desktop quanto para celular), fechável pelo botão `×`, clique no fundo escuro ou tecla `Escape`.
-- **Ações em cada item do histórico**:
-  - **Reabrir**: carrega imediatamente o resumo salvo na área principal de resultado e fecha a gaveta.
-  - **Copiar**: copia o Markdown completo daquele item para a área de transferência com feedback visual (*"Copiado!"*).
-  - **Excluir**: remove apenas aquele item específico do histórico.
-- **Gerenciamento adicional**:
-  - Estado vazio amigável quando ainda não houver resumos salvos.
-  - Botão discreto **"Limpar histórico"** com confirmação para apagar todos os registros salvos de uma vez.
+- Ao lado do botão **"Copiar resumo"** na área de resultado, exibir o botão **"Baixar (.md)"** (com opção clara de exportação em `.md` — ou `.txt` caso desejado futuramente).
+- Ao clicar, o navegador gera o arquivo localmente via `Blob` e inicia o download automático.
+- Quando o resumo tiver origem em um arquivo anexado (ex.: `foto_contrato.jpg` ou `artigo.pdf`), sugerir automaticamente o nome `resumo_foto_contrato.md` / `resumo_artigo.md`; para texto colado, usar `resumo.md`.
+- Disponibilizar também um botão **"Baixar"** diretamente nos cards do **Histórico**, permitindo baixar resumos antigos sem precisar reabri-los antes.
 
 ---
 
-## 4. Impacto nos Arquivos e Atualização do PWA
+## 4. Histórico Local (Últimos 15 Resumos)
 
-Quando a implementação da v2 for aprovada, apenas os arquivos do app abaixo serão atualizados (sem adicionar bibliotecas externas ou servidor):
+Permitir acessar, reutilizar e gerenciar os últimos resumos gerados diretamente no dispositivo:
 
-- **`index.html`**: inclusão da área de upload de arquivos (`.pdf`, `.txt`, `.md`), seletor de tamanho (*Curto / Médio / Detalhado*), bloco opcional de seções detalhadas no resultado, botão de Histórico no cabeçalho e gaveta lateral de Histórico.
-- **`styles.css`**: estilos responsivos para a zona de anexo/drag-and-drop, chip de arquivo, seletor segmentado de 3 opções, subtítulos do modo Detalhado e gaveta lateral deslizante.
-- **`app.js`**: leitura local de `.txt`/`.md`/`.pdf` em Base64 (`inline_data`), prompts e `responseSchema` por tamanho, geração de título automático, persistência FIFO dos últimos 15 resumos no `localStorage` e controle da gaveta de histórico.
-- **`sw.js`**: atualização do nome do cache (ex.: de `resumidor-pwa-v1` para `resumidor-pwa-v2`) para garantir que usuários com o PWA já instalado recebam automaticamente a nova versão após o deploy no GitHub Pages.
+- **Persistência no `localStorage`**: guardar automaticamente os **15 resumos mais recentes** (política FIFO, descartando o mais antigo ao salvar o 16º). Para não esgotar a cota do `localStorage`, **nunca armazenar o Base64 de PDFs ou fotos**, apenas os metadados e o resumo gerado.
+- **Campos salvos por item**: identificador único, **título automático**, **data e hora**, **tamanho escolhido** (*Curto*, *Médio* ou *Detalhado*), **origem** (nome do arquivo/foto ou `"Texto colado"`), resumo estruturado e conteúdo Markdown.
+- **Aba/gaveta "Histórico"**: botão no cabeçalho com contador de itens salvos que abre a gaveta lateral contendo as 4 ações diretas por item: **Reabrir**, **Copiar**, **Baixar** e **Excluir** (além da opção **Limpar histórico** com confirmação).
 
-### Checklist de verificação pós-implementação (v2)
-1. Testar upload de `.txt`/`.md` e de `.pdf` (incluindo o arquivo `texto_complexo_teste_ia.pdf` do projeto) verificando o envio em `inline_data` e o nome sugerido no download `.md`.
-2. Testar os 3 modos (*Curto*, *Médio* e *Detalhado*) conferindo estrutura visual e Markdown copiado.
-3. Gerar e reabrir/copiar/excluir resumos no Histórico, validar o limite de 15 itens e confirmar que nenhum PDF em Base64 é gravado no `localStorage`.
-4. Confirmar no navegador sem erros de console antes de publicar a nova versão no GitHub Pages.
+---
+
+## 5. Layout Mobile-First
+
+Garantir uso confortável com uma mão em telas de celular e boa organização em telas maiores:
+
+- **Alvos de toque adequados**: todos os botões (anexar arquivo/câmera, opções do seletor de tamanho, **Limpar**, **Resumir**, **Copiar**, **Baixar (.md)** e ações do Histórico) com altura mínima de toque confortável (`>= 44px`) e espaçamento suficiente para evitar cliques acidentais.
+- **Tipografia sem zoom automático no iOS**: campos de texto e seletores com fonte `>= 16px`.
+- **Alinhamento responsivo**:
+  - Pré-visualização de miniatura da foto/arquivo bem alinhada sem estourar a largura da tela;
+  - Seletor de 3 tamanhos empilhado ou distribuído de forma limpa em telas estreitas;
+  - Botões **Copiar** e **Baixar (.md)** lado a lado com quebra proporcional em telas pequenas;
+  - Gaveta de **Histórico** ocupando a largura apropriada no celular sem rolagem horizontal e com botões de ação bem organizados em cada card.
+
+---
+
+## Status Atual vs. Ajustes Previstos na Implementação
+
+- **Já presente na base atual (`index.html`, `styles.css`, `app.js`, `sw.js`)**: upload de `.pdf`/`.txt`/`.md`, seletor de tamanho (*Curto / Médio / Detalhado*), download `.md` no resultado principal e gaveta de Histórico com *Reabrir*, *Copiar* e *Excluir*.
+- **Pendências a implementar após aprovação deste plano**:
+  1. Ampliar o upload em `index.html` e `app.js` para aceitar imagens (`accept="application/pdf,image/*,.txt,.md"`), exibir **miniatura da imagem** antes de resumir, validar tipos/tamanhos de imagem (com compressão opcional se necessário) e enviar imagens em Base64 via `inline_data` com instrução de OCR nativo ao Gemini.
+  2. Renomear/ajustar o rótulo do botão de download para **"Baixar (.md)"** e adicionar o botão **"Baixar"** dentro de cada item da gaveta **Histórico**.
+  3. Revisar o **layout mobile-first** em `styles.css` (miniatura responsiva no chip de anexo, alinhamento dos botões do histórico e alvos de toque em telas estreitas de celular).
+  4. Incrementar a versão do cache em `sw.js` (para `resumidor-pwa-v3`) para que o PWA instalado receba a atualização automaticamente.

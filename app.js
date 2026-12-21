@@ -17,9 +17,9 @@ const SIZE_LABELS = {
 };
 
 const SKILL_BASE_INSTRUCTION = [
-  "Você é um assistente especialista em síntese de textos e documentos em português do Brasil.",
+  "Você é um assistente especialista em síntese de textos, documentos e imagens em português do Brasil.",
   "Siga rigorosamente as regras da skill resumidor-textos:",
-  "1. Leia integralmente o conteúdo ou documento (PDF, TXT ou MD) fornecido pelo usuário.",
+  "1. Leia integralmente o conteúdo ou documento (PDF, TXT ou MD) fornecido pelo usuário. Se houver uma foto ou imagem anexada, realize a leitura OCR completa do texto visível na imagem (páginas, anotações, documentos ou quadros) e resuma seu conteúdo com fidelidade.",
   "2. Gere sempre um título curto e descritivo (máximo de 8 palavras) para identificar o resumo.",
   "3. Gere sempre a Ideia Central em exatamente 1 frase clara e direta sintetizando o tema principal."
 ].join("\n");
@@ -134,6 +134,7 @@ const elements = {
   fileInput: document.getElementById("file-input"),
   btnPickFile: document.getElementById("btn-pick-file"),
   fileChip: document.getElementById("file-chip"),
+  fileThumb: document.getElementById("file-thumb"),
   fileBadge: document.getElementById("file-badge"),
   fileName: document.getElementById("file-name"),
   fileSize: document.getElementById("file-size"),
@@ -268,12 +269,24 @@ function clearAttachedFile() {
   attachedFile = null;
   elements.fileInput.value = "";
   elements.fileChip.hidden = true;
+  elements.fileThumb.hidden = true;
+  elements.fileThumb.removeAttribute("src");
+  elements.fileBadge.hidden = false;
   elements.fileName.textContent = "";
   elements.fileSize.textContent = "";
 }
 
 function renderFileChip(fileInfo) {
-  elements.fileBadge.textContent = fileInfo.ext.toUpperCase();
+  if (fileInfo.kind === "image" && fileInfo.dataUrl) {
+    elements.fileThumb.src = fileInfo.dataUrl;
+    elements.fileThumb.hidden = false;
+    elements.fileBadge.hidden = true;
+  } else {
+    elements.fileThumb.hidden = true;
+    elements.fileThumb.removeAttribute("src");
+    elements.fileBadge.textContent = fileInfo.ext.toUpperCase();
+    elements.fileBadge.hidden = false;
+  }
   elements.fileName.textContent = fileInfo.name;
   elements.fileSize.textContent = formatBytes(fileInfo.sizeBytes);
   elements.fileChip.hidden = false;
@@ -288,19 +301,22 @@ function readFileAsText(file) {
   });
 }
 
-function readFileAsBase64(file) {
+function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = String(reader.result || "");
       const commaIndex = dataUrl.indexOf(",");
       if (commaIndex === -1) {
-        reject(new Error("Não foi possível converter o PDF em Base64."));
+        reject(new Error("Não foi possível codificar o arquivo em Base64."));
         return;
       }
-      resolve(dataUrl.slice(commaIndex + 1));
+      resolve({
+        dataUrl,
+        base64: dataUrl.slice(commaIndex + 1)
+      });
     };
-    reader.onerror = () => reject(new Error("Não foi possível ler o arquivo PDF."));
+    reader.onerror = () => reject(new Error("Não foi possível ler o arquivo anexado."));
     reader.readAsDataURL(file);
   });
 }
@@ -313,10 +329,13 @@ async function handleSelectedFile(file) {
 
   const ext = getFileExtension(file.name);
   const isPdf = ext === "pdf" || file.type === "application/pdf";
+  const isImage =
+    file.type.startsWith("image/") ||
+    ["jpg", "jpeg", "png", "webp"].includes(ext);
   const isText = ext === "txt" || ext === "md" || file.type === "text/plain" || file.type === "text/markdown";
 
-  if (!isPdf && !isText) {
-    showAlert("Formato não suportado. Selecione um arquivo .pdf, .txt ou .md.");
+  if (!isPdf && !isImage && !isText) {
+    showAlert("Formato não suportado. Selecione um arquivo .pdf, imagem (.jpg, .png, .webp), .txt ou .md.");
     elements.fileInput.value = "";
     return;
   }
@@ -335,13 +354,27 @@ async function handleSelectedFile(file) {
 
   try {
     if (isPdf) {
-      const base64 = await readFileAsBase64(file);
+      const { base64 } = await readFileAsDataUrl(file);
       attachedFile = {
         name: file.name,
         baseName: getBaseFileName(file.name),
         ext: "pdf",
+        mimeType: "application/pdf",
         sizeBytes: file.size,
         kind: "pdf",
+        base64
+      };
+    } else if (isImage) {
+      const { dataUrl, base64 } = await readFileAsDataUrl(file);
+      const fallbackMime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+      attachedFile = {
+        name: file.name,
+        baseName: getBaseFileName(file.name),
+        ext: ext || "img",
+        mimeType: file.type && file.type.startsWith("image/") ? file.type : fallbackMime,
+        sizeBytes: file.size,
+        kind: "image",
+        dataUrl,
         base64
       };
     } else {
@@ -593,6 +626,13 @@ function buildGeminiParts(pastedText, fileInfo) {
         data: fileInfo.base64
       }
     });
+  } else if (fileInfo && fileInfo.kind === "image") {
+    parts.push({
+      inline_data: {
+        mime_type: fileInfo.mimeType || "image/jpeg",
+        data: fileInfo.base64
+      }
+    });
   }
 
   const textSections = [];
@@ -607,6 +647,8 @@ function buildGeminiParts(pastedText, fileInfo) {
     );
   } else if (fileInfo && fileInfo.kind === "pdf") {
     textSections.push(`Resuma o documento PDF anexado (${fileInfo.name}) seguindo exatamente as instruções do sistema.`);
+  } else if (fileInfo && fileInfo.kind === "image") {
+    textSections.push(`Extraia via OCR todo o texto e informações relevantes da imagem anexada (${fileInfo.name}) e gere o resumo estruturado seguindo exatamente as instruções do sistema.`);
   }
 
   parts.push({ text: textSections.join("\n\n") });
@@ -802,6 +844,16 @@ function renderHistory() {
       await copyTextWithFeedback(md, btnCopyItem, "Copiar");
     });
 
+    const btnDownloadItem = document.createElement("button");
+    btnDownloadItem.type = "button";
+    btnDownloadItem.className = "btn btn-secondary btn-sm";
+    btnDownloadItem.textContent = "Baixar";
+    btnDownloadItem.addEventListener("click", () => {
+      const md = item.markdown || buildMarkdown(item.summary, item.size);
+      const filename = getSuggestedDownloadFilename(item.sourceName);
+      downloadMarkdownFile(md, filename);
+    });
+
     const btnDelete = document.createElement("button");
     btnDelete.type = "button";
     btnDelete.className = "btn btn-danger-outline btn-sm";
@@ -814,6 +866,7 @@ function renderHistory() {
 
     actions.appendChild(btnOpen);
     actions.appendChild(btnCopyItem);
+    actions.appendChild(btnDownloadItem);
     actions.appendChild(btnDelete);
 
     li.appendChild(title);
@@ -849,7 +902,7 @@ async function handleSummarize() {
   const pastedText = elements.inputText.value.trim();
 
   if (!pastedText && !attachedFile) {
-    showAlert("Cole um texto ou anexe um arquivo PDF, TXT ou MD antes de clicar em Resumir.");
+    showAlert("Cole um texto ou anexe um arquivo PDF, foto ou TXT/MD antes de clicar em Resumir.");
     elements.inputText.focus();
     return;
   }
@@ -942,20 +995,24 @@ async function handleCopySummary() {
   }
 }
 
-function handleDownloadSummary() {
-  if (!lastSummaryMarkdown) {
+function downloadMarkdownFile(markdown, filename) {
+  if (!markdown) {
     return;
   }
 
-  const blob = new Blob([lastSummaryMarkdown], { type: "text/markdown;charset=utf-8" });
+  const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = lastDownloadFilename || "resumo.md";
+  link.download = filename || "resumo.md";
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+function handleDownloadSummary() {
+  downloadMarkdownFile(lastSummaryMarkdown, lastDownloadFilename || "resumo.md");
 }
 
 function bindEvents() {
