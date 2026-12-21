@@ -1,0 +1,19 @@
+{
+  "name": "Resumidor de Textos",
+  "short_name": "Resumidor",
+  "description": "Gere resumos estruturados com Ideia Central, Pontos Principais e Ações Recomendadas usando a API do Gemini.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1d4ed8",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

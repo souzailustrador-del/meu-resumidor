@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Ícone do Resumidor de Textos">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a" />
+      <stop offset="100%" stop-color="#2563eb" />
+    </linearGradient>
+    <linearGradient id="gold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+  </defs>
+
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bg-grad)" />
+
+  <!-- Documento principal -->
+  <path d="M144 96h162l78 78v234c0 17.7-14.3 32-32 32H144c-17.7 0-32-14.3-32-32V128c0-17.7 14.3-32 32-32z" fill="#ffffff" />
+  <path d="M306 96v58c0 11 9 20 20 20h58z" fill="#dbeafe" />
+
+  <!-- Destaque Ideia Central -->
+  <rect x="152" y="180" width="16" height="40" rx="8" fill="url(#gold-grad)" />
+  <rect x="182" y="184" width="154" height="14" rx="7" fill="#1e3a8a" />
+  <rect x="182" y="206" width="112" height="10" rx="5" fill="#64748b" />
+
+  <!-- Pontos Principais -->
+  <circle cx="160" cy="264" r="8" fill="#2563eb" />
+  <rect x="182" y="257" width="160" height="14" rx="7" fill="#334155" />
+
+  <circle cx="160" cy="306" r="8" fill="#2563eb" />
+  <rect x="182" y="299" width="136" height="14" rx="7" fill="#334155" />
+
+  <circle cx="160" cy="348" r="8" fill="#2563eb" />
+  <rect x="182" y="341" width="148" height="14" rx="7" fill="#334155" />
+
+  <!-- Selo de síntese -->
+  <circle cx="364" cy="364" r="56" fill="url(#gold-grad)" stroke="#ffffff" stroke-width="10" />
+  <path d="M342 365l14 14 30-32" fill="none" stroke="#1e3a8a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
