@@ -822,6 +822,13 @@ select:focus {
   margin-top: 4px;
 }
 
+.app-footer {
+  margin-top: 24px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
 @media (max-width: 560px) {
   .app-shell {
     padding: 12px 12px 32px;

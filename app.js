@@ -180,16 +180,6 @@ let lastSummaryMarkdown = "";
 let lastDownloadFilename = "resumo.md";
 let copyResetTimeout = null;
 
-function registerServiceWorker() {
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch((err) => {
-        console.warn("Falha ao registrar Service Worker:", err);
-      });
-    });
-  }
-}
-
 function getSavedApiKey() {
   return (localStorage.getItem(STORAGE_KEYS.apiKey) || "").trim();
 }
@@ -1093,7 +1083,6 @@ function bindEvents() {
   });
 }
 
-registerServiceWorker();
 updateKeyStatusIndicator();
 updateCharCount();
 setSelectedSize(getSavedSize());

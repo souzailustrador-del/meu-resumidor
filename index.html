@@ -193,6 +193,10 @@
         </div>
       </section>
     </main>
+
+    <footer class="app-footer">
+      Resumidor de Textos • <span id="app-version">v2.2</span>
+    </footer>
   </div>
 
   <!-- Gaveta Lateral de Histórico -->
@@ -312,5 +316,53 @@
       </form>
     </div>
   </div>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let refreshing = false;
+
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (!hadController || refreshing) {
+            return;
+          }
+          refreshing = true;
+          window.location.reload();
+        });
+
+        navigator.serviceWorker
+          .register("./sw.js", { updateViaCache: "none" })
+          .then((registration) => {
+            registration.update().catch(() => {});
+
+            if (registration.waiting && navigator.serviceWorker.controller) {
+              registration.waiting.postMessage({ type: "SKIP_WAITING" });
+            }
+
+            registration.addEventListener("updatefound", () => {
+              const newWorker = registration.installing;
+              if (!newWorker) {
+                return;
+              }
+              newWorker.addEventListener("statechange", () => {
+                if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+                  newWorker.postMessage({ type: "SKIP_WAITING" });
+                }
+              });
+            });
+
+            document.addEventListener("visibilitychange", () => {
+              if (document.visibilityState === "visible") {
+                registration.update().catch(() => {});
+              }
+            });
+          })
+          .catch((err) => {
+            console.warn("Falha ao registrar Service Worker:", err);
+          });
+      });
+    }
+  </script>
 </body>
 </html>
